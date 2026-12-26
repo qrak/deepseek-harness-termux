@@ -1,0 +1,13 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -3595,6 +3595,10 @@
+ 		try {
+ 			await link(tmp, finalPath);
+ 			linked = true;
++		} catch (error) {
++			/* Android sepolicy can deny link(2); fall back to same-filesystem atomic rename */
++			if (error?.code === "EACCES" || error?.code === "EPERM") await rename(tmp, finalPath);
++			else throw error;
+ 		} finally {
+ 			/* v8 ignore next -- link failure is the TOCTOU/IO race guarded above; not reachable in test */
+ 			if (!linked) await rm(tmp, { force: true });

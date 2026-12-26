@@ -1,0 +1,39 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -222,6 +222,10 @@
+ 		await openWindowsPath(path, signal, run);
+ 		return;
+ 	}
++	if (platform === "android") {
++		await run("termux-open", [path], signal, "hidden");
++		return;
++	}
+ 	if (platform === "linux") {
+ 		if (wsl) {
+ 			await openWslPath(path, signal, run);
+@@ -246,6 +250,7 @@
+ function canOpenNativePath(internals = {}) {
+ 	const platform = internals.platform ?? process.platform;
+ 	if (platform === "darwin" || platform === "win32") return true;
++	if (platform === "android") return true;
+ 	if (platform !== "linux") return false;
+ 	const env = internals.env ?? process.env;
+ 	return isWsl(internals) || present(env.DISPLAY) || present(env.WAYLAND_DISPLAY);
+@@ -289,7 +294,7 @@
+ 	const platform = internals.platform ?? process.platform;
+ 	if (platform === "darwin") return "finder";
+ 	if (platform === "win32" || platform === "linux" && isWsl(internals)) return "explorer";
+-	return platform === "linux" ? "directory" : null;
++	return platform === "linux" || platform === "android" ? "directory" : null;
+ }
+ /**
+ * Reveal a file in Finder or Explorer, or open its parent in the Linux default file manager.
+@@ -322,7 +327,7 @@
+ 		return;
+ 	}
+ 	if (manager === "directory") {
+-		await run("xdg-open", [dirname(path)], signal, "hidden");
++		await run(platform === "android" ? "termux-open" : "xdg-open", [dirname(path)], signal, "hidden");
+ 		return;
+ 	}
+ 	throw new Error(`native file manager is unsupported on ${platform}`);

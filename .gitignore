@@ -1,4 +1,6 @@
 # Prebuilt tarballs (built on-device, upload to a GitHub release)
-dsh-termux.tgz
-dsh-termux-full.tgz
-prebuilt/prebuilt/android-arm64/*.node
+*.tgz
+
+# Prebuilt native modules (assembled by scripts/build-prebuilt.sh)
+prebuilt/android-arm64/*.node
+prebuilt/android-arm64/spawn-helper

@@ -1,0 +1,69 @@
+name: Release draft
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing release tag, e.g. v0.4.0-rc.1-termux.1"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  draft-release:
+    name: Validate tag and create draft release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Validate tag and create draft release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+
+          if [[ ! "$TAG" =~ ^v[0-9][0-9A-Za-z._-]*-termux\.[0-9]+$ ]]; then
+            echo "::error::Tag '$TAG' does not match v<version>-termux.<number>"
+            exit 1
+          fi
+
+          # The tag must exist in the repository and match the version users install.
+          VERSION="$(gh api "repos/${REPO}/contents/prebuilt/package.json?ref=${TAG}" \
+            -H "Accept: application/vnd.github.raw" | jq -r '.version // empty')"
+          if [ -z "$VERSION" ] || [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag '$TAG' does not match prebuilt/package.json version 'v${VERSION:-missing}'"
+            exit 1
+          fi
+
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists; leaving it unchanged."
+            exit 0
+          fi
+
+          # Binaries are built and runtime-tested on Termux arm64, then uploaded
+          # manually to this draft. See docs/release.md.
+          NOTES="${RUNNER_TEMP}/release-notes.md"
+          {
+            printf 'Termux arm64 prebuilt packages for `@deepseek-ai/dsh` %s.\n\n' "${VERSION%-termux.*}"
+            printf 'Assets built from tag `%s`:\n\n' "$TAG"
+            printf -- '- `dsh-termux.tgz` — layered (tested path; postinstall fetches DSH from npm)\n'
+            printf -- '- `dsh-termux-full.tgz` — vendored (experimental; large offline bundle)\n'
+            printf -- '- `SHA256SUMS` — checksums for both tarballs\n\n'
+            printf 'Install:\n\n'
+            printf '```bash\nnpm i -g --allow-remote=all --allow-scripts="https://github.com/%s/releases/latest/download/dsh-termux.tgz" https://github.com/%s/releases/latest/download/dsh-termux.tgz\nnpm i -g --allow-remote=all --allow-scripts="https://github.com/%s/releases/latest/download/dsh-termux-full.tgz" https://github.com/%s/releases/latest/download/dsh-termux-full.tgz\n```\n\n' "$REPO" "$REPO" "$REPO" "$REPO"
+            printf '> **npm 12:** npm 12 blocks remote tarballs and lifecycle scripts by default. The URL commands above allow the remote source and the exact layered postinstall. For a downloaded local tarball use `--allow-scripts="file:/absolute/path/dsh-termux.tgz"`. See `docs/release.md`.\n\n'
+            printf 'See `docs/release.md` for build, verification, and manual upload steps.\n'
+          } > "$NOTES"
+
+          gh release create "$TAG" --repo "$REPO" --draft --title "$TAG" --notes-file "$NOTES"

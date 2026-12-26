@@ -1,0 +1,27 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -14,8 +14,22 @@
+ 		const executable = parse(process.execPath);
+ 		const executableSidecar = process.platform === "win32" ? join(executable.dir, `${executable.name}-rg.exe`) : `${process.execPath}-rg`;
+ 		if ("pkg" in process && existsSync(executableSidecar)) return executableSidecar;
+-		const dependency = (await import("@vscode/ripgrep")).rgPath;
+-		return process.versions.electron === void 0 ? dependency : dependency.replace(/\.asar(?=[\\/])/u, ".asar.unpacked");
++		try {
++			const dependency = (await import("@vscode/ripgrep")).rgPath;
++			return process.versions.electron === void 0 ? dependency : dependency.replace(/\.asar(?=[\\/])/u, ".asar.unpacked");
++		} catch (error) {
++			/* Android arm64 has no @vscode/ripgrep platform package; fall back to system rg */
++			const prefix = process.env.PREFIX;
++			const candidates = process.env.RIPGREP_BIN ? [process.env.RIPGREP_BIN] : [
++				...(prefix ? [join(prefix, "bin", "rg")] : []),
++				"/data/data/com.termux/files/usr/bin/rg",
++				"/usr/bin/rg",
++				"/usr/local/bin/rg",
++				...(process.env.PATH ? process.env.PATH.split(":").filter(Boolean).map((directory) => join(directory, "rg")) : [])
++			];
++			for (const candidate of candidates) if (candidate && existsSync(candidate)) return candidate;
++			throw error;
++		}
+ 	});
+ 	return rgPathPromise;
+ }

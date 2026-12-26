@@ -1,0 +1,34 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -1095,7 +1095,13 @@
+ 		/* v8 ignore start -- Windows uses write-through MoveFileExW instead of link and directory fsync. */
+ 		if (process.platform === "win32") await publishNewFileWin32(staging, destination);
+ 		else {
+-			await link(staging, destination);
++			try {
++				await link(staging, destination);
++			} catch (error) {
++				/* Android sepolicy can deny link(2); fall back to same-filesystem atomic rename */
++				if (error?.code === "EACCES" || error?.code === "EPERM") await rename(staging, destination);
++				else throw error;
++			}
+ 			try {
+ 				const parent = await open(directory, "r");
+ 				try {
+@@ -3300,7 +3306,15 @@
+ 			}
+ 			try {
+ 				if (process.platform === "win32") await publishNewFileWin32(temporary, path);
+-				else await link(temporary, path);
++				else {
++					try {
++						await link(temporary, path);
++					} catch (error) {
++						/* Android sepolicy can deny link(2); fall back to same-filesystem atomic rename */
++						if (error?.code === "EACCES" || error?.code === "EPERM") await rename(temporary, path);
++						else throw error;
++					}
++				}
+ 			} catch (error) {
+ 				if (error !== null && typeof error === "object" && "code" in error && error.code === "EEXIST") this.readMarker(await readFile(path, "utf8"), path, id);
+ 				else throw error;

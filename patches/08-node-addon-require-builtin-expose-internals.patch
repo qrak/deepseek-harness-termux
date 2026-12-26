@@ -1,0 +1,46 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -8,7 +8,42 @@
+ exports.getBindingInfo = getBindingInfo;
+ const node_path_1 = __importDefault(require("node:path"));
+ const { createEntryApi } = require('node-addon-native-custom-loader');
+-const api = createEntryApi(node_path_1.default.resolve(__dirname, '..'));
++let api;
++try {
++    api = createEntryApi(node_path_1.default.resolve(__dirname, '..'));
++}
++catch {
++    const packageJson = require('../package.json');
++    const platformSuffix = `${process.platform}-${process.arch}`;
++    api = {
++        requireBuiltin(moduleId) {
++            try {
++                return require(moduleId);
++            }
++            catch (error) {
++                if (!process.execArgv.includes('--expose-internals')) {
++                    error.message = `node-addon-require-builtin has no native binding for ${platformSuffix}; run Node with --expose-internals (${error.message})`;
++                }
++                throw error;
++            }
++        },
++        isAllowedInternalId() { return true; },
++        getBindingInfo() {
++            return Object.freeze({
++                mode: 'expose-internals',
++                product: 'require-builtin',
++                backend: 'napi',
++                abi: 'napi-v9',
++                bindingPath: __filename,
++                bindingSource: 'expose-internals-fallback',
++                localBindingPath: null,
++                optionalPackageName: `${packageJson.name}-${platformSuffix}`,
++                optionalBinaryRelativePath: '',
++                platformPackageSuffix: platformSuffix,
++            });
++        },
++    };
++}
+ function requireBuiltin(moduleId) {
+     return api.requireBuiltin(moduleId);
+ }

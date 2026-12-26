@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.x
+
+      - name: Cache npm pack tarballs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/dsh-termux-tarballs
+          key: dsh-termux-tarballs-v1-${{ hashFiles('tests/run.sh') }}
+
+      - name: Ensure patch is installed
+        run: |
+          if ! command -v patch >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y patch
+          fi
+
+      - name: Run test suite
+        run: bash tests/run.sh

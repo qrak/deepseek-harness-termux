@@ -1,234 +1,172 @@
 # deepseek-harness-termux
 
-**Run the full [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`@deepseek-ai/dsh`) on Android / Termux — no features disabled.**
+**Run the full [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (`@deepseek-ai/dsh`) on Android / Termux.**
 
 English | [简体中文](README.zh-CN.md)
 
 ---
 
-`deepseek-harness-termux` is a community-maintained compatibility layer that ports the official `@deepseek-ai/dsh` [agent harness](https://github.com/deepseek-ai/deepseek-harness) to Android environments running [Termux](https://termux.com/). The official npm package is built for glibc-based Linux distributions and depends on several native modules that fail to compile or misbehave on Android's Bionic libc. Instead of disabling plugins that depend on those modules, this repository patches the source code so every feature works on Termux.
+`deepseek-harness-termux` is a public fork of the original [Vengisk/deepseek-harness-termux](https://github.com/Vengisk/deepseek-harness-termux) port, maintained by [qrak](https://github.com/qrak). It is a community-maintained compatibility layer that ports the official `@deepseek-ai/dsh` agent harness to Android environments running [Termux](https://termux.com/). The official npm package targets glibc-based Linux distributions and depends on native modules that fail to build or misbehave on Android's Bionic libc. Instead of disabling the affected features, this repository patches their sources for Termux.
 
-All required patches were generated automatically against the pristine upstream tarballs (`@deepseek-ai/dsh` `0.1.0-rc.6`) with `diff -u`, so they are exact and reproducible.
+Patches are generated with `diff -u` against the pristine npm tarballs for the DSH `0.4.0-rc.1` dependency set (`@deepseek-ai/dsh@0.4.0-rc.1`, `node-addon-require-builtin@0.1.10`, and `@deepseek-ai/node-addon-system@0.1.2`). Revalidate them before changing `DSH_VERSION`.
 
 ## Feature Status
 
-Every plugin is enabled and working in the Termux build:
-
 | Component | Status | Notes |
 |---|---|---|
-| `dsh web` | ✅ Working | Server runs on `http://127.0.0.1:3080` |
-| `dsh headless` | ✅ Working | Single-session headless mode |
-| `dsh plugin` | ✅ Working | Plugin management |
-| HMR (Hot Reload) | ✅ Working | Launched with `--expose-internals` |
-| Subprocess | ✅ Working | `node-pty` compiled against the Termux bionic sysroot |
-| Bash Sandbox | ⚠️ Limited | `node-pty` works; `bubblewrap` is blocked by Android sepolicy at runtime and degrades safely (`SandboxUnavailableError`) |
-| Permission System | ✅ Working | Restored with `node-pty` |
-| Session Persistence | ✅ Fixed | `link(2)` → `rename(2)` fallback for Android sepolicy |
-| Bash Terminal (PTY) | ✅ Fixed | Default shell path resolved on Termux (`/usr/bin/bash`) |
-| Mobile UI Adaptation | ✅ Auto-installed | Narrow screens (<1024px): sidebar hidden, directory as drawer, full-width conversation; no effect on desktop |
+| `dsh web` | ✅ Working | Boots on Termux Node with the patched stack; verified with an isolated install |
+| Terminal (PTY) | ✅ Working | `node-pty` compiles against Termux and the default shell resolves to `${PREFIX}/bin/bash` |
+| Subprocess tools | ✅ Working | Android is handled with the Linux process inspector |
+| Session persistence | ✅ Working | JSONL is the default provider; optional SQLite is patched too. The `node-addon-system` flock binding is compiled for Android |
+| Internal module access | ✅ Fixed | `node-addon-require-builtin` has no Android binary; Node's `--expose-internals` fallback is enabled |
+| Glob / grep | ✅ Working | Uses system `rg` when `@vscode/ripgrep` has no android-arm64 platform package |
+| Bash sandbox | ⚠️ Limited | Uses `proot` as a partial runner on Android; `bwrap` and Landlock are unavailable |
+| Image attachments | ✅ Working | Installs `@img/sharp-wasm32` matching the installed sharp version |
+| Native file open / reveal | ✅ Working | Routes through `termux-open` (from `termux-tools`) |
+| Directory picker | ✅ Working | DSH 0.4 automatically selects the in-app browser picker on Android |
+| Mobile UI | ✅ Working | DSH 0.4 includes its own responsive Web layout; no third-party mobile plugin is installed |
 
 ## Prerequisites
 
-- **Android 8+** recommended (older versions may work but are untested)
-- **Termux** from [F-Droid](https://f-droid.org/en/packages/com.termux/) (the Play Store version is unsupported and outdated)
-- **Node.js >= 24**, **npm**, and the build toolchain for native modules:
+- **Termux** from [F-Droid](https://f-droid.org/en/packages/com.termux/) (the Play Store version is unsupported)
+- **arm64** (aarch64) device — the prebuilt native modules target android-arm64
+- **Node.js `^24.22.3` or `>=26.13.1`** (the engine requirement of `@deepseek-ai/dsh@0.4.0-rc.1`); Termux `nodejs` provides 26.x
+- **Build toolchain** for the compile-on-device installer:
+
   ```bash
   pkg update -y && pkg upgrade -y
-  pkg install -y nodejs-lts binutils make pkg-config clang python cmake patch git proot which ndk-multilib libandroid-spawn
+  pkg install -y nodejs npm clang binutils make python patch git proot ripgrep termux-tools ndk-sysroot
   ```
-  (`ndk-multilib` adds the multi-ABI NDK toolchain and `libandroid-spawn` the
-  `posix_spawn()` shim — both help on older Android versions. `install.sh`
-  installs everything automatically, so if you only run the installer you can
-  skip this manual step.)
+
+  `install.sh` installs missing packages automatically; installing them manually is only required when you want to control the package list.
 - **Internet connection** for downloading packages
 
 ## Installation
 
-Two deployment options:
-
 ### Plan A — compile on device (install.sh)
 
-Full control, works on any arm64 Termux; compiles `node-pty`/`koffi` once
-(clang + cmake + NDK sysroot needed, ~5–10 min):
+Builds `node-pty` and a small `flock` N-API addon with Termux clang, installs the pinned DSH and sharp WebAssembly fallback, and applies all patches:
 
 ```bash
-# Clone this repository
-git clone https://github.com/Vengisk/deepseek-harness-termux.git
+git clone https://github.com/qrak/deepseek-harness-termux.git
 cd deepseek-harness-termux
-
-# Run the automated installer (installs dsh, applies patches, builds node-pty)
 bash install.sh
 ```
 
-The installer is idempotent — re-running it skips already-applied patches and already-built artifacts.
+The installer is idempotent: an installed matching DSH version, existing native builds, and already-applied patches are reused. It also:
 
-After install, `dsh` is usable directly: the installed `bin.js` shebang is
-patched with `--expose-internals` (so npm's `dsh` bin works in any shell),
-and a `dsh` alias is auto-appended to `~/.bashrc` (created if missing, or
-`~/.zshrc` for zsh) — your existing shell config is never overwritten.
+- installs the Termux system packages listed above;
+- pins `@deepseek-ai/dsh@0.4.0-rc.1` (override with `DSH_VERSION` only together with a revalidated patch set);
+- installs `@img/sharp-wasm32` at the installed sharp version;
+- compiles `node-pty` with the Termux Node headers and compiles `@deepseek-ai/node-addon-system`'s `flock.c` into an android-arm64 platform package;
+- verifies `node-pty`, `sharp`, `flock`, `ripgrep` resolution, and `proot`;
+- patches `lib/bin.js` so `dsh` runs with `--expose-internals`, and appends a `dsh` alias to `~/.bashrc` or `~/.zshrc` without overwriting existing configuration.
 
-### How installation script work
+After install, `dsh` is usable directly: the installed `bin.js` shebang carries `--expose-internals`, and the alias covers interactive shells.
 
-1. **Installs** `@deepseek-ai/dsh` globally.
-2. **Applies the Android source patches** under [`patches/`](patches/) to the installed packages.
-3. **Builds the native addons** (`koffi`, `node-pty`) against the Termux bionic sysroot — the build environment (node headers, `GYP_DEFINES`, the `common.gypi` fix) is prepared and the source patches are applied **before** anything compiles.
-4. **Patches `koffi`** to drop the unsupported `statx()` syscall on Android (it does not exist in Bionic; falls back to POSIX `stat()`/`fstat()`).
-5. **Installs `@img/sharp-wasm32`** as a portable WebAssembly fallback for image processing (no native build needed).
-6. **Installs the mobile UI plugin** [`dsh-web-mobile`](https://github.com/mexiaosqwq/dsh-web-mobile) (by @mexiaosqwq) — hides sidebar on narrow screens, directory becomes overlay drawer, conversation gets full width.
-7. **Runs a smoke test** to verify `node-pty` loads and the default shell resolves.
+### Plan B — precompiled native modules (optional, no compilation)
 
-### Plan B — precompiled native modules (recommended, no compilation)
+> [!IMPORTANT]
+> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) is **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; this tree publishes `v0.4.0-rc.1-termux.1`. If `releases/latest` still points to the old release, use Plan A (`bash install.sh`); a local tarball can be built from that working install:
+>
+> ```bash
+> MODES=layered bash scripts/build-prebuilt.sh
+> npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz   # layered (tested)
+> ```
+>
+> The **layered** variant is the tested Plan B path. The **vendored** `dsh-termux-full.tgz` is experimental/unverified: its `npm i -g` install stalled in testing. Prefer Plan A or the layered variant.
 
-No compilation at all: `node-pty` and `koffi` ship prebuilt for android-arm64
-(N-API, ABI-stable), and the sources are already patched, so the install is a
-plain download + extract:
+No compilation: `node-pty` and the `flock` addon ship prebuilt for android-arm64, and the patches are applied by the installer.
 
 ```bash
-# Recommended: fully self-contained (whole patched dsh + node_modules, ~57 MB)
-npm i -g https://github.com/Vengisk/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz
+# After a release built from this tree is published:
+npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz   # layered (tested)
+npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz   # vendored (experimental)
 dsh web
 ```
 
-A lighter variant is also released (see [`prebuilt/README.md`](prebuilt/README.md)):
-`dsh-termux.tgz` (~360 KB) — a postinstall fetches dsh from the npm registry
-(with npmjs→npmmirror fallback), applies the patches, and drops in the
-prebuilt natives. Prefer it only when the ~57 MB download is a concern.
-Maintainers rebuild both with
-[`scripts/build-prebuilt.sh`](scripts/build-prebuilt.sh).
+On npm 12 (Termux npm 12.2.3), remote tarballs and lifecycle scripts are blocked by default; the commands above pass the required flags. Older npm versions can omit the flags.
+
+The layered variant fetches DSH from the registry and applies the patches at install time. The vendored variant bundles the full tree but is currently unverified. See [`prebuilt/README.md`](prebuilt/README.md) for both variants, requirements (`patch`, `ripgrep`), and maintainer rebuild steps.
 
 ## Usage
 
-### Mobile UI Adaptation
-
-The installer automatically installs the [`dsh-web-mobile`](https://github.com/mexiaosqwq/dsh-web-mobile) plugin (by [@mexiaosqwq](https://github.com/mexiaosqwq)). On narrow screens (<1024px):
-
-- Sidebar rail hidden, directory becomes an overlay drawer
-- Conversation area takes full width
-- Status bar adapted (no content obstruction)
-- Settings panel becomes a near-full-width sheet
-
-
-## Preview
-
-| Session Home (Full Width) | Directory Drawer | Settings Interface |
-| --- | --- | --- |
-| ![Mobile session home](https://raw.githubusercontent.com/mexiaosqwq/dsh-web-mobile/main/assets/hero.png) | ![Directory drawer](https://raw.githubusercontent.com/mexiaosqwq/dsh-web-mobile/main/assets/drawer.png) | ![Mobile settings interface](https://raw.githubusercontent.com/mexiaosqwq/dsh-web-mobile/main/assets/settings.png) |
-
-### Start
-
-Start the web interface with all plugins enabled:
+Start the Web UI:
 
 ```bash
-node --expose-internals $(npm root -g)/@deepseek-ai/dsh/lib/bin.js web
+dsh web
 ```
 
-Or add an alias to your `~/.bashrc`:
+`--expose-internals` is required because DSH accesses Node.js internal modules (for HMR and profile resolution). The installed `dsh` bin and the optional shell alias already include it; when invoking the script manually use:
 
 ```bash
-alias dsh='node --expose-internals $(npm root -g)/@deepseek-ai/dsh/lib/bin.js'
+node --expose-internals "$(npm root -g)/@deepseek-ai/dsh/lib/bin.js" web
 ```
-
-The `--expose-internals` flag is required because `cordis-plugin-hmr` accesses Node.js internal modules (e.g. `node:internal/modules`), which are gated by default since Node.js 22.
-
-### Web Search
-
-Two ways to enable web search in the web UI:
-
-1. **Recommended — `dsh-web-search-pro`** (multi-engine: Exa / DuckDuckGo /
-   Bing / Jina / platform searches with cache). Installed into the web profile:
-
-   ```bash
-   dsh plugin --profile web add dsh-web-search-pro
-   # its patch references @anweat/dsh-browser — install it as a plain
-   # dependency so the inserted `browser` row resolves at boot:
-   cd ~/.dsh/profiles/web && pnpm add @anweat/dsh-browser
-   ```
-
-   Then configure your Exa key in `~/.dsh/settings.yaml` (hot-reloaded):
-
-   ```yaml
-   web-search-pro:
-     exaApiKey: 'exa-...'        # or EXA_API_KEY in ~/.dsh/.credentials.yaml
-     engines: [exa, ddg, bing]   # optional; defaults to [ddg,bing,exa,seam,jina]
-   ```
-
-   Restart `dsh web` once after installing the plugin.
-
-> [!WARNING]
-> Known issue (verified on dsh `0.1.0-rc.6`): installing `dsh-web-search-pro@0.1.2`
-> together with `@anweat/dsh-browser` broke the shared tool-dispatch layer —
-> every tool call (including the GUI's own tools) failed with
-> `Cannot read properties of undefined (reading 'prepare')`
-> (`scheduler.prepare` in `dsh-tools` where
-> `registry[TOOL_RUNTIME_SCHEDULER]` is undefined). Root cause points at the
-> plugin's separate in-profile copy of `@deepseek-ai/dsh-tools` shadowing the
-> host registry (a `Symbol`-keyed scheduler lookup). Recovery: remove the
-> plugin and restart:
-> `dsh plugin --profile web remove dsh-web-search-pro`
-> If the author publishes a fixed version, retry — and test on a spare port
-> (`dsh web --port 3191`) before replacing your live instance.
-
-
-2. **Built-in `web-search-deepseek`** — speaks DeepSeek's *Anthropic-compatible*
-   Messages API (`baseURL` + `/messages`) with the native `web_search_20250305`
-   tool. ⚠️ It is **not** an Exa client: pointing its `baseURL` at
-   `https://api.exa.ai/search` makes it request `.../search/messages`, which
-   returns **404**. Leave its `baseURL` at the default
-   `https://api.deepseek.com/anthropic/v1` and use a key valid for the
-   endpoint you point it at.
 
 ## Patches
 
-| Patch | Package | What it fixes |
+| Patch | Package | What it does |
 |---|---|---|
-| [`01-terminal-bash-android-shell.patch`](patches/01-terminal-bash-android-shell.patch) | `dsh-terminal-bash` | Resolves a real shell binary on Termux (no `/bin/bash` on Android) |
-| [`02-session-persistence-link-rename.patch`](patches/02-session-persistence-link-rename.patch) | `dsh-session-persistence-jsonl` | Falls back to atomic `rename(2)` when Android sepolicy blocks `link(2)` with `EACCES/EPERM` |
-| [`03-subprocess-local-android.patch`](patches/03-subprocess-local-android.patch) | `dsh-subprocess-local` | Treats `android` like `linux` for process-group inspection (`kill(-pid, 0)`) |
-| [`04-host-apiproxy-termux-open-index.patch`](patches/04-host-apiproxy-termux-open-index.patch) | `dsh-host-apiproxy` | Opens paths/URLs via `termux-open` on Android; enables native-path detection |
-| [`04-host-apiproxy-termux-open-opener.patch`](patches/04-host-apiproxy-termux-open-opener.patch) | `dsh-host-apiproxy` | Same fixes in `lib/types/native-path-opener.js` |
-| [`05-host-directory-picker-native-android.patch`](patches/05-host-directory-picker-native-android.patch) | `dsh-host-directory-picker-native` | Routes directory picking through the Linux (zenity) path on Android |
-| [`06-workspace-archive-skip-session-known-check.patch`](patches/06-workspace-archive-skip-session-known-check.patch) | `dsh-workspace` | Skips the session-known integrity check when archiving (fails on fresh installs) |
-| [`07-sandbox-local-proot-runner.patch`](patches/07-sandbox-local-proot-runner.patch) | `dsh-sandbox-local` | Uses `proot` as the sandbox runner on Termux (no bubblewrap namespace support) |
-| [`08-dsh-tool-fs-search-android-rg.patch`](patches/08-dsh-tool-fs-search-android-rg.patch) | `dsh-tool-fs-search` | Resolves ripgrep via `require.resolve()` + system-rg fallback; `@vscode/ripgrep` ships no `android-arm64` platform package (see [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md)) |
-| [`koffi-statx.patch`](patches/koffi-statx.patch) | `koffi` | Conditionally compiles out the `statx()` syscall on Android |
+| [`01-terminal-bash-android-shell.patch`](patches/01-terminal-bash-android-shell.patch) | `dsh-terminal-bash` | Resolves a shell binary that exists on Termux (no `/bin/bash` on Android) |
+| [`02-session-persistence-jsonl-link-rename.patch`](patches/02-session-persistence-jsonl-link-rename.patch) | `dsh-session-persistence-jsonl` | Falls back to atomic `rename(2)` when `link(2)` is denied with `EACCES`/`EPERM` |
+| [`03-subprocess-local-android.patch`](patches/03-subprocess-local-android.patch) | `dsh-subprocess-local` | Treats `android` like `linux` for process inspection, terminal activity, and process-group liveness |
+| [`04-native-command-termux-open.patch`](patches/04-native-command-termux-open.patch) | `dsh-native-command` | Opens/reveals paths with `termux-open` on Android and enables native-path actions |
+| [`05-sandbox-local-proot-runner.patch`](patches/05-sandbox-local-proot-runner.patch) | `dsh-sandbox-local` | Adds a `proot` runner for Android with partial enforcement |
+| [`06-util-ripgrep-android.patch`](patches/06-util-ripgrep-android.patch) | `dsh-util-ripgrep` | Falls back to system `rg` when `@vscode/ripgrep` has no android-arm64 platform package |
+| [`07-node-addon-system-flock-android.patch`](patches/07-node-addon-system-flock-android.patch) | `node-addon-system` | Allows the Android platform addon package; `install.sh` compiles its `flock.c` binding |
+| [`08-node-addon-require-builtin-expose-internals.patch`](patches/08-node-addon-require-builtin-expose-internals.patch) | `node-addon-require-builtin` | Uses Node's `--expose-internals` fallback when the desktop native binding is unavailable |
+| [`09-session-persistence-sqlite-link-rename.patch`](patches/09-session-persistence-sqlite-link-rename.patch) | `dsh-session-persistence-sqlite` | Falls back to atomic `rename(2)` when `link(2)` is denied; applies to the optional SQLite provider |
+
+See [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md) for the ripgrep failure and recovery procedure.
 
 ## Compatibility Notes
 
-- **Platform detection**: `process.platform` is `"android"` on Termux, so upstream `platform === "linux"` branches are extended to `platform === "linux" || platform === "android"`.
-- **Bash sandbox**: `bubblewrap` requires `user_namespaces` and specific `/proc` access that Android sepolicy denies. The harness detects this at runtime and degrades to a safe `SandboxUnavailableError` instead of crashing — subprocess execution itself still works via `node-pty`.
-- **Termux paths**: `termux-open` launches the Android VIEW intent (browser, file viewers, etc.).
+- **Platform detection**: `process.platform` is `android` on Termux, so upstream `platform === "linux"` branches are extended to accept `android` where the Linux implementation is the correct one.
+- **Bash sandbox**: `bubblewrap` requires user namespaces and mount access that Android denies, and Landlock has no Android package. The patched sandbox provider selects `proot` with `partial` enforcement: workspace/temp binds work, but read-only enforcement is not guaranteed. Without `proot`, the sandbox reports `SandboxUnavailableError` instead of crashing.
+- **Native modules**: `node-pty` is compiled against Termux; the `node-addon-system` flock addon is compiled into a local android-arm64 platform package. `koffi` is only loaded by Windows code paths in DSH and is not built on Termux.
+- **`--expose-internals`**: `node-addon-require-builtin` ships native bindings for desktop platforms only. The patch falls back to Node's `--expose-internals` access; the installer bakes the flag into the `dsh` shebang and alias.
+- **Worker internals access**: without the native binding, worker threads that clear `execArgv` and load the profile-resolution bootstrap (the experimental inspector package) need `--expose-internals` passed explicitly; the current patch set does not add it to those workers.
+- **Termux paths**: `termux-open` launches the Android VIEW intent for files and directories (provided by `termux-tools`).
+- **File associations**: Android exposes no desktop-style application list to DSH; open/reveal use the default `termux-open` intent.
+- **Responsive UI**: DSH 0.4 has a built-in narrow-screen layout (rail/drawer); the installer does not add third-party mobile UI plugins.
 
 ## Project Structure
 
 ```
 deepseek-harness-termux/
-├── README.md                  # This file (English)
-├── README.zh-CN.md            # 简体中文 README
-├── LICENSE                    # MIT License
-├── install.sh                 # Automated installer (idempotent)
+├── README.md
+├── README.zh-CN.md
+├── LICENSE
+├── install.sh
 ├── docs/
-│   └── termux-ripgrep-fix.md  # Ripgrep android-arm64 fix (root cause + recovery)
+│   └── termux-ripgrep-fix.md
 ├── scripts/
-│   └── fix-dsh-glob-rg.sh     # Re-apply the ripgrep fix after `npm update -g`
-└── patches/                   # Source patches (patch -p1 inside each package)
+│   ├── build-prebuilt.sh
+│   └── fix-dsh-glob-rg.sh
+├── prebuilt/
+│   ├── package.json
+│   ├── install.js
+│   ├── bin/dsh
+│   ├── README.md
+│   └── README.zh-CN.md
+└── patches/
     ├── 01-terminal-bash-android-shell.patch
-    ├── 02-session-persistence-link-rename.patch
+    ├── 02-session-persistence-jsonl-link-rename.patch
     ├── 03-subprocess-local-android.patch
-    ├── 04-host-apiproxy-termux-open-index.patch
-    ├── 04-host-apiproxy-termux-open-opener.patch
-    ├── 05-host-directory-picker-native-android.patch
-    ├── 06-workspace-archive-skip-session-known-check.patch
-    ├── 07-sandbox-local-proot-runner.patch
-    ├── 08-dsh-tool-fs-search-android-rg.patch
-    └── koffi-statx.patch
+    ├── 04-native-command-termux-open.patch
+    ├── 05-sandbox-local-proot-runner.patch
+    ├── 06-util-ripgrep-android.patch
+    ├── 07-node-addon-system-flock-android.patch
+    ├── 08-node-addon-require-builtin-expose-internals.patch
+    └── 09-session-persistence-sqlite-link-rename.patch
 ```
 
 ## Acknowledgements
 
-- **[DeepSeek AI](https://github.com/deepseek-ai)** for the excellent [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) agent framework.
-- **[@mexiaosqwq](https://github.com/mexiaosqwq)** for the [dsh-web-mobile](https://github.com/mexiaosqwq/dsh-web-mobile) mobile UI plugin.
+- **[DeepSeek AI](https://github.com/deepseek-ai)** for the [deepseek-harness](https://github.com/deepseek-ai/deepseek-harness) agent framework.
+- **[Vengisk](https://github.com/Vengisk)** for the original [deepseek-harness-termux](https://github.com/Vengisk/deepseek-harness-termux) Termux port.
 - **Termux Community** for the Android terminal environment.
-- **koffi**, **node-pty**, and **sharp** maintainers.
+- **node-pty**, **koffi**, and **sharp** maintainers.
 
 ## License
 
@@ -236,4 +174,4 @@ MIT — same as the original [deepseek-harness](https://github.com/deepseek-ai/d
 
 ---
 
-*Maintained by [Vengisk](https://github.com/Vengisk) — not an official DeepSeek product.*
+*Public fork of the original [Vengisk/deepseek-harness-termux](https://github.com/Vengisk/deepseek-harness-termux) port, maintained by [qrak](https://github.com/qrak) — not an official DeepSeek product.*
