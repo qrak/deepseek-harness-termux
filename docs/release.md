@@ -67,7 +67,7 @@ device, and the upload is deliberate and manual.
 Prerequisites on the device:
 
 ```bash
-pkg install git nodejs clang make python patch proot ripgrep
+pkg install nodejs npm clang binutils make python patch git proot ripgrep termux-tools ndk-sysroot
 ```
 
 `install.sh` checks and installs the same set. Use a clean checkout of the

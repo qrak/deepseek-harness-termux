@@ -67,7 +67,7 @@ After install, `dsh` is usable directly: the installed `bin.js` shebang carries 
 ### Plan B — precompiled native modules (optional, no compilation)
 
 > [!IMPORTANT]
-> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) is **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; this tree publishes `v0.4.0-rc.1-termux.1`. If `releases/latest` still points to the old release, use Plan A (`bash install.sh`); a local tarball can be built from that working install:
+> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) remains **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; the current release of this tree is `v0.4.0-rc.1-termux.1`. For a local build from a working Plan A install:
 >
 > ```bash
 > MODES=layered bash scripts/build-prebuilt.sh
@@ -79,7 +79,6 @@ After install, `dsh` is usable directly: the installed `bin.js` shebang carries 
 No compilation: `node-pty` and the `flock` addon ship prebuilt for android-arm64, and the patches are applied by the installer.
 
 ```bash
-# After a release built from this tree is published:
 npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz   # layered (tested)
 npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz   # vendored (experimental)
 dsh web

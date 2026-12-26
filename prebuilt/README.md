@@ -11,7 +11,7 @@ Installs the patched [`@deepseek-ai/dsh`](https://github.com/deepseek-ai/deepsee
 or multi-minute builds are needed.
 
 > [!IMPORTANT]
-> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) is **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; this tree publishes `v0.4.0-rc.1-termux.1`. If `releases/latest` still points to the old release, use Plan A (`bash install.sh`); after it, build and install the local tarball (`MODES=layered bash scripts/build-prebuilt.sh`, then `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`).
+> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) remains **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; the current release of this tree is `v0.4.0-rc.1-termux.1`. For a local build from a working Plan A install: `MODES=layered bash scripts/build-prebuilt.sh`, then `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`.
 >
 > The **layered** variant is tested end-to-end. The **vendored** `dsh-termux-full.tgz` is experimental/unverified: its `npm i -g` install stalled in testing. Prefer Plan A or the layered variant.
 
@@ -27,7 +27,7 @@ dsh web
 ```
 
 Bundles the **entire patched dsh + node_modules** (natives and sharp's wasm
-included) — one self-contained artifact, plain `npm i -g`, no postinstall.
+included) — one self-contained artifact, no postinstall.
 The vendored install is currently **experimental/unverified**: the npm install
 of this large bundle stalled in testing; prefer Plan A or the layered variant.
 
@@ -81,7 +81,7 @@ bash install.sh
 DSH_DIR="$(npm root -g)/@deepseek-ai/dsh" bash scripts/build-prebuilt.sh
 #    MODES=layered | MODES=full to build only one
 # 3. publish a release built from this tree, then users can install from the
-#    releases/latest/download URLs above (until then install the local .tgz)
+#    releases/latest/download URLs above
 ```
 
 The natives are N-API and stay ABI-compatible across Node versions; rebuild

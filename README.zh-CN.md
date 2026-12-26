@@ -67,7 +67,7 @@ bash install.sh
 ### 方案二 — 预编译原生模块(可选,无需编译)
 
 > [!IMPORTANT]
-> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)已过时(**obsolete**)且与 DSH `0.4.0-rc.1` **不兼容**;本仓库发布的是 `v0.4.0-rc.1-termux.1`。如果 `releases/latest` 仍指向旧 release,请使用方案一(`bash install.sh`);也可以在该可用安装的基础上构建并安装本地 tarball:
+> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)仍是 **obsolete** 且与 DSH `0.4.0-rc.1` **不兼容**;本仓库当前 release 是 `v0.4.0-rc.1-termux.1`。如需在可用的方案一安装基础上本地构建:
 >
 > ```bash
 > MODES=layered bash scripts/build-prebuilt.sh
@@ -79,7 +79,6 @@ bash install.sh
 无需编译:`node-pty` 与 `flock` 插件已为 android-arm64 预编译,补丁由安装脚本应用。
 
 ```bash
-# 在本仓库代码发布新 release 后:
 npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux.tgz   # 精简版(已验证)
 npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz" https://github.com/qrak/deepseek-harness-termux/releases/latest/download/dsh-termux-full.tgz   # 全量版(实验性)
 dsh web

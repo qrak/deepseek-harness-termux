@@ -10,7 +10,7 @@
 版本 ABI 稳定),不需要 `clang`、`make`,也不用等待数分钟的编译。
 
 > [!IMPORTANT]
-> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)已过时(**obsolete**)且与 DSH `0.4.0-rc.1` **不兼容**;本仓库发布的是 `v0.4.0-rc.1-termux.1`。如果 `releases/latest` 仍指向旧 release,请使用方案一(`bash install.sh`);完成后可在该安装基础上构建并安装本地 tarball(`MODES=layered bash scripts/build-prebuilt.sh`,然后 `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`)。
+> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)仍是 **obsolete** 且与 DSH `0.4.0-rc.1` **不兼容**;本仓库当前 release 是 `v0.4.0-rc.1-termux.1`。如需在可用的方案一安装基础上本地构建:`MODES=layered bash scripts/build-prebuilt.sh`,然后 `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`。
 >
 > **精简版**已端到端验证;**全量版** `dsh-termux-full.tgz` 仍属实验性/未验证(测试中它的 `npm i -g` 安装停滞)。优先使用方案一或精简版。
 
@@ -26,7 +26,7 @@ dsh web
 ```
 
 把**整个打过补丁的 dsh + node_modules**(含原生模块与 sharp wasm)打包成一个
-自包含产物,普通 `npm i -g` 即可,无需 postinstall。与参考的 `dsh-termux` 包
+自包含产物,无需 postinstall。与参考的 `dsh-termux` 包
 行为一致。全量版目前属于**实验性/未验证**:这个大包的 npm 安装在测试中停滞;
 优先使用方案一或精简版。
 
@@ -74,7 +74,7 @@ bash install.sh
 DSH_DIR="$(npm root -g)/@deepseek-ai/dsh" bash scripts/build-prebuilt.sh
 #    MODES=layered 或 MODES=full 只打其中一种
 # 3. 在本仓库代码发布新 release 后,用户即可从上面的 releases/latest/download
-#    地址安装(在此之前请安装本地 .tgz)
+#    地址安装
 ```
 
 原生模块是 N-API,跨 Node 版本 ABI 兼容;当补丁、node-pty 或内置依赖变化时重新
