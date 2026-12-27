@@ -76,6 +76,15 @@ check("patch target packages agree between install.sh and prebuilt/install.js", 
     assert(shTargets.get(file) === jsTargets.get(file), file + ": " + shTargets.get(file) + " vs " + jsTargets.get(file));
   }
 });
+check("installers set the Termux heap limit in the dsh shebang", () => {
+  for (const [relative, text] of [
+    ["install.sh", installSh],
+    ["prebuilt/install.js", installJs],
+    ["scripts/build-prebuilt.sh", read("scripts/build-prebuilt.sh")],
+  ]) {
+    assert(text.includes("--max-old-space-size=3072"), relative + " missing --max-old-space-size=3072");
+  }
+});
 
 for (const readme of ["README.md", "README.zh-CN.md"]) {
   check(readme + " references every patch with its package", () => {

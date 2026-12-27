@@ -9,7 +9,7 @@
 //      - node-pty -> node-pty/build/Release/pty.node
 //      - node-addon-system flock -> @deepseek-ai/node-addon-system-android-arm64
 //   5. verify node-pty, sharp and the flock binding
-//   6. patch bin.js to run with --expose-internals
+//   6. patch bin.js to run with --expose-internals and --max-old-space-size=3072
 //
 // Everything is idempotent: re-running `npm i -g <tarball>` re-applies the
 // patches and re-drops the natives (npm re-extracts dsh first, which wipes
@@ -276,21 +276,24 @@ if (rgPath && fs.existsSync(rgPath)) {
   console.warn("  [WARN] system ripgrep not found — install it with: pkg install ripgrep");
 }
 
-// ── Step 6: make the `dsh` bin run with --expose-internals ─────────────────
+// ── Step 6: make the `dsh` bin run with --expose-internals and a larger heap ─
 // The nested `npm install -g @deepseek-ai/dsh` links <prefix>/bin/dsh ->
 // @deepseek-ai/dsh/lib/bin.js. That file's shebang is a bare `node`, but HMR
-// and internal module access need --expose-internals, so we bake the flag into
-// the shebang. When the symlink is exec'd the kernel reads the target's shebang
-// and passes the flag. (We do NOT declare bin.dsh in our own package.json:
-// that would collide with @deepseek-ai/dsh's bin during the nested install.)
-console.log("==> [6/6] Ensuring the dsh bin runs with --expose-internals...");
+// and internal module access need --expose-internals, and Android's default
+// V8 heap limit (~1.1 GiB) is too small for large sessions, so we bake both
+// flags into the shebang. When the symlink is exec'd the kernel reads the
+// target's shebang and passes the flags. (We do NOT declare bin.dsh in our own
+// package.json: that would collide with @deepseek-ai/dsh's bin during the
+// nested install.)
+console.log("==> [6/6] Ensuring the dsh bin runs with --expose-internals and a larger heap...");
 const binJs = path.join(dshDir, "lib", "bin.js");
-const shebang = `#!${process.execPath} --expose-internals`;
+const envBin = path.join(process.env.PREFIX || "/usr", "bin", "env");
+const shebang = `#!${envBin} -S ${process.execPath} --expose-internals --max-old-space-size=3072`;
 const content = fs.readFileSync(binJs, "utf8");
 if (!content.startsWith("#!")) {
   console.log("  [WARN] bin.js has no shebang — leaving as-is");
 } else if (content.startsWith(shebang)) {
-  console.log("  [OK] bin.js shebang already has --expose-internals");
+  console.log("  [OK] bin.js shebang already has --expose-internals and --max-old-space-size=3072");
 } else {
   fs.writeFileSync(binJs, shebang + "\n" + content.slice(content.indexOf("\n") + 1));
   fs.chmodSync(binJs, 0o755);

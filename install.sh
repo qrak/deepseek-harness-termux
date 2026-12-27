@@ -315,21 +315,22 @@ fi
 
 echo "  dsh: $(node --expose-internals "$DSH_DIR/lib/bin.js" --version 2>/dev/null || echo 'version check failed')"
 
-echo "==> [7/7] Making the dsh command launch with --expose-internals..."
+echo "==> [7/7] Making the dsh command launch with --expose-internals and a larger heap..."
 DSH_BIN_JS="$DSH_DIR/lib/bin.js"
+NODE_BIN="$(command -v node)"
+DSH_SHEBANG="#!$(command -v env) -S $NODE_BIN --expose-internals --max-old-space-size=3072"
 if [ -f "$DSH_BIN_JS" ]; then
-    if head -1 "$DSH_BIN_JS" | grep -q -- "--expose-internals"; then
-        echo "  [SKIP] bin.js shebang already includes --expose-internals."
+    if [ "$(head -1 "$DSH_BIN_JS")" = "$DSH_SHEBANG" ]; then
+        echo "  [SKIP] bin.js shebang already includes --expose-internals and --max-old-space-size=3072."
     else
-        NODE_BIN="$(command -v node)"
-        { printf '#!%s --expose-internals\n' "$NODE_BIN"; tail -n +2 "$DSH_BIN_JS"; } > "$DSH_BIN_JS.new"
+        { printf '%s\n' "$DSH_SHEBANG"; tail -n +2 "$DSH_BIN_JS"; } > "$DSH_BIN_JS.new"
         mv "$DSH_BIN_JS.new" "$DSH_BIN_JS"
         chmod +x "$DSH_BIN_JS"
         echo "  [OK] patched $DSH_BIN_JS shebang."
     fi
 fi
 
-_DSH_ALIAS="alias dsh='node --expose-internals \$(npm root -g)/@deepseek-ai/dsh/lib/bin.js'"
+_DSH_ALIAS="alias dsh='node --expose-internals --max-old-space-size=3072 \$(npm root -g)/@deepseek-ai/dsh/lib/bin.js'"
 _RC_FILE=""
 if [ -f "$HOME/.bashrc" ]; then
     _RC_FILE="$HOME/.bashrc"
@@ -339,8 +340,10 @@ else
     _RC_FILE="$HOME/.bashrc"
     touch "$_RC_FILE"
 fi
-if grep -q "alias dsh=" "$_RC_FILE" 2>/dev/null; then
+if grep -qF "$_DSH_ALIAS" "$_RC_FILE" 2>/dev/null; then
     echo "  [SKIP] dsh alias already present in $_RC_FILE"
+elif grep -q "alias dsh=" "$_RC_FILE" 2>/dev/null; then
+    echo "  [WARN] existing dsh alias in $_RC_FILE lacks --max-old-space-size=3072; update it to: $_DSH_ALIAS"
 else
     echo "$_DSH_ALIAS" >> "$_RC_FILE"
     echo "  [OK] Appended dsh alias to $_RC_FILE"

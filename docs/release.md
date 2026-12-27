@@ -85,13 +85,13 @@ DSH_DIR="$(npm root -g)/@deepseek-ai/dsh" bash scripts/build-prebuilt.sh
 gitignored. Use Termux's own `node`, `npm`, and `tar` (the default on Termux).
 
 The vendored tarball keeps the `lib/bin.js` shebang from `DSH_DIR` when it
-already contains `--expose-internals`. Build from an install whose shebang
+already contains `--expose-internals --max-old-space-size=3072`. Build from an install whose shebang
 points to the Termux node binary, not an isolated test wrapper:
 
 ```bash
 tar -xOzf dsh-termux-full.tgz package/lib/bin.js | head -1
 # expected prefix:
-# #!/data/data/com.termux/files/usr/bin/node --expose-internals
+# #!/data/data/com.termux/files/usr/bin/env -S /data/data/com.termux/files/usr/bin/node --expose-internals --max-old-space-size=3072
 ```
 
 Stage the results outside the repository and checksum them:

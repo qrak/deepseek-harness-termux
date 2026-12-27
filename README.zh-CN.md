@@ -19,6 +19,7 @@
 | 子进程工具 | ✅ 正常 | Android 使用 Linux 进程检查器 |
 | 会话持久化 | ✅ 正常 | 默认使用 JSONL,可选 SQLite 也已打补丁;`node-addon-system` 的 flock 绑定已为 Android 编译 |
 | 内部模块访问 | ✅ 已修复 | `node-addon-require-builtin` 没有 Android 二进制;改用 Node 的 `--expose-internals` 回退 |
+| 大会话 | ✅ 可用 | `dsh` shebang 和别名设置 `--max-old-space-size=3072` |
 | Glob / grep | ✅ 正常 | `@vscode/ripgrep` 没有 android-arm64 平台包时回退到系统 `rg` |
 | Bash 沙箱 | ⚠️ 有限 | Android 上使用 `proot` 作为部分实现的运行器;`bwrap` 与 Landlock 不可用 |
 | 图片附件 | ✅ 正常 | 安装与当前 sharp 版本匹配的 `@img/sharp-wasm32` |
@@ -60,9 +61,9 @@ bash install.sh
 - 安装与当前 sharp 版本匹配的 `@img/sharp-wasm32`;
 - 使用 Termux Node 头文件编译 `node-pty`,并把 `@deepseek-ai/node-addon-system` 的 `flock.c` 编译成 android-arm64 平台包;
 - 校验 `node-pty`、`sharp`、`flock`、`ripgrep` 解析与 `proot`;
-- 修改 `lib/bin.js` 的 shebang,让 `dsh` 自动带 `--expose-internals`,并向 `~/.bashrc` 或 `~/.zshrc` 追加 `dsh` 别名,不覆盖已有配置。
+- 修改 `lib/bin.js` 的 shebang,让 `dsh` 自动带 `--expose-internals --max-old-space-size=3072`,并向 `~/.bashrc` 或 `~/.zshrc` 追加 `dsh` 别名,不覆盖已有配置。
 
-安装完成后 `dsh` 可直接使用:安装后的 `bin.js` shebang 已带 `--expose-internals`,别名则覆盖交互式 shell。
+安装完成后 `dsh` 可直接使用:安装后的 `bin.js` shebang 已带 `--expose-internals --max-old-space-size=3072`,别名则覆盖交互式 shell。
 
 ### 方案二 — 预编译原生模块(可选,无需编译)
 
@@ -96,10 +97,10 @@ dsh web
 dsh web
 ```
 
-DSH 访问 Node.js 内部模块(用于 HMR 和 profile 解析),因此需要 `--expose-internals`。安装后的 `dsh` 命令与可选的 shell 别名已包含该参数;手动调用脚本时使用:
+DSH 访问 Node.js 内部模块(用于 HMR 和 profile 解析),因此需要 `--expose-internals`。Android 上 Node 默认 V8 堆上限约 1.1 GiB,对大会话不够,因此安装后的 `dsh` 命令与可选的 shell 别名同时设置 `--max-old-space-size=3072`。手动调用脚本时使用:
 
 ```bash
-node --expose-internals "$(npm root -g)/@deepseek-ai/dsh/lib/bin.js" web
+node --expose-internals --max-old-space-size=3072 "$(npm root -g)/@deepseek-ai/dsh/lib/bin.js" web
 ```
 
 ## 补丁
@@ -123,7 +124,8 @@ ripgrep 报错的原因与恢复步骤见 [`docs/termux-ripgrep-fix.md`](docs/te
 - **平台识别**:Termux 上 `process.platform` 是 `android`,因此把上游 `platform === "linux"` 分支扩展到接受 `android`(仅限 Linux 实现确实适用的位置)。
 - **Bash 沙箱**:`bubblewrap` 需要的 user namespace 与挂载权限被 Android 拒绝,Landlock 也没有 Android 包。补丁后的沙箱提供方选择 `proot` 并标记为 `partial`:工作区与临时目录绑定可用,但不保证只读强制。没有 `proot` 时沙箱返回 `SandboxUnavailableError`,不会崩溃。
 - **原生模块**:`node-pty` 针对 Termux 编译;`node-addon-system` 的 flock 插件编译到本地 android-arm64 平台包。DSH 仅 Windows 代码路径会加载 `koffi`,Termux 不构建它。
-- **`--expose-internals`**:`node-addon-require-builtin` 只提供桌面平台原生绑定。补丁回退到 Node 的 `--expose-internals`;安装脚本把该参数写入 `dsh` 的 shebang 和别名。
+- **`--expose-internals`**:`node-addon-require-builtin` 只提供桌面平台原生绑定。补丁回退到 Node 的 `--expose-internals`;安装脚本把该参数写入 `dsh` 的 shebang 和别名,并同时写入 `--max-old-space-size=3072`。
+- **大会话**:Android 上 Node 默认堆上限约 1.1 GiB。安装脚本在 `dsh` shebang 和别名中加入 `--max-old-space-size=3072`;如需不同上限,用 `NODE_OPTIONS=--max-old-space-size=<MiB>` 覆盖。
 - **worker 内部模块访问**:没有原生绑定时,显式清空 `execArgv` 且加载 profile 解析引导的 worker 线程(实验性 inspector 包)需要自行传入 `--expose-internals`;当前补丁集不会给这些 worker 添加该参数。
 - **Termux 路径**:`termux-open`(来自 `termux-tools`)通过 Android VIEW intent 打开文件和目录。
 - **文件关联**:Android 不向 DSH 提供桌面式应用列表;打开/定位使用默认的 `termux-open` intent。

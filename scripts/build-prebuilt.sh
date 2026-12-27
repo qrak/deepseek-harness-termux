@@ -137,14 +137,15 @@ build_full() {
         fs.writeFileSync(p, JSON.stringify(j, null, 2) + '\n');
     "
 
-    # ensure bin.js runs with --expose-internals (HMR and internal module access)
+    # ensure bin.js runs with --expose-internals and a larger heap (HMR, internal module access, large sessions)
     BIN_JS="$FULL_PKG/lib/bin.js"
-    if [ -f "$BIN_JS" ] && ! head -1 "$BIN_JS" | grep -q -- "--expose-internals"; then
+    if [ -f "$BIN_JS" ] && { ! head -1 "$BIN_JS" | grep -q -- "--expose-internals" || ! head -1 "$BIN_JS" | grep -q -- "--max-old-space-size=3072"; }; then
         NODE_BIN="$(command -v node)"
-        { printf '#!%s --expose-internals\n' "$NODE_BIN"; tail -n +2 "$BIN_JS"; } > "$BIN_JS.new"
+        ENV_BIN="$(command -v env)"
+        { printf '#!%s -S %s --expose-internals --max-old-space-size=3072\n' "$ENV_BIN" "$NODE_BIN"; tail -n +2 "$BIN_JS"; } > "$BIN_JS.new"
         mv "$BIN_JS.new" "$BIN_JS"
         chmod +x "$BIN_JS"
-        echo "    -> bin.js shebang patched (--expose-internals)"
+        echo "    -> bin.js shebang patched (--expose-internals --max-old-space-size=3072)"
     fi
 
     OUT="$REPO_DIR/dsh-termux-full.tgz"

@@ -19,6 +19,7 @@ Patches are generated with `diff -u` against the pristine npm tarballs for the D
 | Subprocess tools | ✅ Working | Android is handled with the Linux process inspector |
 | Session persistence | ✅ Working | JSONL is the default provider; optional SQLite is patched too. The `node-addon-system` flock binding is compiled for Android |
 | Internal module access | ✅ Fixed | `node-addon-require-builtin` has no Android binary; Node's `--expose-internals` fallback is enabled |
+| Large sessions | ✅ Working | `dsh` shebang and alias set `--max-old-space-size=3072` |
 | Glob / grep | ✅ Working | Uses system `rg` when `@vscode/ripgrep` has no android-arm64 platform package |
 | Bash sandbox | ⚠️ Limited | Uses `proot` as a partial runner on Android; `bwrap` and Landlock are unavailable |
 | Image attachments | ✅ Working | Installs `@img/sharp-wasm32` matching the installed sharp version |
@@ -60,9 +61,9 @@ The installer is idempotent: an installed matching DSH version, existing native 
 - installs `@img/sharp-wasm32` at the installed sharp version;
 - compiles `node-pty` with the Termux Node headers and compiles `@deepseek-ai/node-addon-system`'s `flock.c` into an android-arm64 platform package;
 - verifies `node-pty`, `sharp`, `flock`, `ripgrep` resolution, and `proot`;
-- patches `lib/bin.js` so `dsh` runs with `--expose-internals`, and appends a `dsh` alias to `~/.bashrc` or `~/.zshrc` without overwriting existing configuration.
+- patches `lib/bin.js` so `dsh` runs with `--expose-internals --max-old-space-size=3072`, and appends a `dsh` alias to `~/.bashrc` or `~/.zshrc` without overwriting existing configuration.
 
-After install, `dsh` is usable directly: the installed `bin.js` shebang carries `--expose-internals`, and the alias covers interactive shells.
+After install, `dsh` is usable directly: the installed `bin.js` shebang carries `--expose-internals --max-old-space-size=3072`, and the alias covers interactive shells.
 
 ### Plan B — precompiled native modules (optional, no compilation)
 
@@ -96,10 +97,10 @@ Start the Web UI:
 dsh web
 ```
 
-`--expose-internals` is required because DSH accesses Node.js internal modules (for HMR and profile resolution). The installed `dsh` bin and the optional shell alias already include it; when invoking the script manually use:
+`--expose-internals` is required because DSH accesses Node.js internal modules (for HMR and profile resolution). Android's default V8 heap limit (~1.1 GiB) is too small for large sessions, so the installed `dsh` bin and the optional shell alias also set `--max-old-space-size=3072`. When invoking the script manually use:
 
 ```bash
-node --expose-internals "$(npm root -g)/@deepseek-ai/dsh/lib/bin.js" web
+node --expose-internals --max-old-space-size=3072 "$(npm root -g)/@deepseek-ai/dsh/lib/bin.js" web
 ```
 
 ## Patches
@@ -123,7 +124,8 @@ See [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md) for the ripgrep f
 - **Platform detection**: `process.platform` is `android` on Termux, so upstream `platform === "linux"` branches are extended to accept `android` where the Linux implementation is the correct one.
 - **Bash sandbox**: `bubblewrap` requires user namespaces and mount access that Android denies, and Landlock has no Android package. The patched sandbox provider selects `proot` with `partial` enforcement: workspace/temp binds work, but read-only enforcement is not guaranteed. Without `proot`, the sandbox reports `SandboxUnavailableError` instead of crashing.
 - **Native modules**: `node-pty` is compiled against Termux; the `node-addon-system` flock addon is compiled into a local android-arm64 platform package. `koffi` is only loaded by Windows code paths in DSH and is not built on Termux.
-- **`--expose-internals`**: `node-addon-require-builtin` ships native bindings for desktop platforms only. The patch falls back to Node's `--expose-internals` access; the installer bakes the flag into the `dsh` shebang and alias.
+- **`--expose-internals`**: `node-addon-require-builtin` ships native bindings for desktop platforms only. The patch falls back to Node's `--expose-internals` access; the installer bakes the flag into the `dsh` shebang and alias, together with `--max-old-space-size=3072`.
+- **Large sessions**: Android's Node default heap limit is ~1.1 GiB. The installer adds `--max-old-space-size=3072` to the `dsh` shebang and alias; override it with `NODE_OPTIONS=--max-old-space-size=<MiB>` when a device needs a different ceiling.
 - **Worker internals access**: without the native binding, worker threads that clear `execArgv` and load the profile-resolution bootstrap (the experimental inspector package) need `--expose-internals` passed explicitly; the current patch set does not add it to those workers.
 - **Termux paths**: `termux-open` launches the Android VIEW intent for files and directories (provided by `termux-tools`).
 - **File associations**: Android exposes no desktop-style application list to DSH; open/reveal use the default `termux-open` intent.
