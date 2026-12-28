@@ -116,6 +116,7 @@ node --expose-internals --max-old-space-size=3072 "$(npm root -g)/@deepseek-ai/d
 | [`07-node-addon-system-flock-android.patch`](patches/07-node-addon-system-flock-android.patch) | `node-addon-system` | 允许 Android 平台插件包;`install.sh` 会编译其 `flock.c` 绑定 |
 | [`08-node-addon-require-builtin-expose-internals.patch`](patches/08-node-addon-require-builtin-expose-internals.patch) | `node-addon-require-builtin` | 桌面原生绑定不可用时,改用 Node 的 `--expose-internals` 访问内部模块 |
 | [`09-session-persistence-sqlite-link-rename.patch`](patches/09-session-persistence-sqlite-link-rename.patch) | `dsh-session-persistence-sqlite` | `link(2)` 被拒绝时回退为原子 `rename(2)`;适用于可选 SQLite 提供方 |
+| [`10-attachment-local-android-fsync-link.patch`](patches/10-attachment-local-android-fsync-link.patch) | `dsh-attachment-local` | 容忍祖先目录 fsync 被拒绝;`link(2)` 被拒绝时用 `rename(2)` 或复制回退发布图像和文件 |
 
 ripgrep 报错的原因与恢复步骤见 [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md)。
 
@@ -159,7 +160,8 @@ deepseek-harness-termux/
     ├── 06-util-ripgrep-android.patch
     ├── 07-node-addon-system-flock-android.patch
     ├── 08-node-addon-require-builtin-expose-internals.patch
-    └── 09-session-persistence-sqlite-link-rename.patch
+    ├── 09-session-persistence-sqlite-link-rename.patch
+    └── 10-attachment-local-android-fsync-link.patch
 ```
 
 ## 致谢

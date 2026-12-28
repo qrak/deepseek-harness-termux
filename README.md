@@ -116,6 +116,7 @@ node --expose-internals --max-old-space-size=3072 "$(npm root -g)/@deepseek-ai/d
 | [`07-node-addon-system-flock-android.patch`](patches/07-node-addon-system-flock-android.patch) | `node-addon-system` | Allows the Android platform addon package; `install.sh` compiles its `flock.c` binding |
 | [`08-node-addon-require-builtin-expose-internals.patch`](patches/08-node-addon-require-builtin-expose-internals.patch) | `node-addon-require-builtin` | Uses Node's `--expose-internals` fallback when the desktop native binding is unavailable |
 | [`09-session-persistence-sqlite-link-rename.patch`](patches/09-session-persistence-sqlite-link-rename.patch) | `dsh-session-persistence-sqlite` | Falls back to atomic `rename(2)` when `link(2)` is denied; applies to the optional SQLite provider |
+| [`10-attachment-local-android-fsync-link.patch`](patches/10-attachment-local-android-fsync-link.patch) | `dsh-attachment-local` | Tolerates denied ancestor directory fsync and `link(2)`; publishes images and files through `rename(2)` or copy fallbacks |
 
 See [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md) for the ripgrep failure and recovery procedure.
 
@@ -159,7 +160,8 @@ deepseek-harness-termux/
     ├── 06-util-ripgrep-android.patch
     ├── 07-node-addon-system-flock-android.patch
     ├── 08-node-addon-require-builtin-expose-internals.patch
-    └── 09-session-persistence-sqlite-link-rename.patch
+    ├── 09-session-persistence-sqlite-link-rename.patch
+    └── 10-attachment-local-android-fsync-link.patch
 ```
 
 ## Acknowledgements

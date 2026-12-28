@@ -179,6 +179,7 @@ const PATCH_TARGETS = [
   ["07-node-addon-system-flock-android.patch", ["@deepseek-ai", "node-addon-system"]],
   ["08-node-addon-require-builtin-expose-internals.patch", ["node-addon-require-builtin"]],
   ["09-session-persistence-sqlite-link-rename.patch", ["@deepseek-ai", "dsh-session-persistence-sqlite"]],
+  ["10-attachment-local-android-fsync-link.patch", ["@deepseek-ai", "dsh-attachment-local"]],
 ];
 let patchFailed = false;
 for (const [file, dirParts] of PATCH_TARGETS) {

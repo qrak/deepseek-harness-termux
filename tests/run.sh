@@ -99,6 +99,7 @@ PATCH_SPECS=(
     "07-node-addon-system-flock-android.patch|@deepseek-ai/node-addon-system|0.1.2"
     "08-node-addon-require-builtin-expose-internals.patch|node-addon-require-builtin|0.1.10"
     "09-session-persistence-sqlite-link-rename.patch|@deepseek-ai/dsh-session-persistence-sqlite|0.4.0-rc.1"
+    "10-attachment-local-android-fsync-link.patch|@deepseek-ai/dsh-attachment-local|0.4.0-rc.1"
 )
 
 patch_count="$(find "$PATCHES_DIR" -type f -name "*.patch" | wc -l | tr -d " ")"

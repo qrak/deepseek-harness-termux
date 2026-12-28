@@ -1,0 +1,171 @@
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -4,7 +4,7 @@
+ import { dshCachePath, resolveDshHome } from "@deepseek-ai/dsh-home-paths";
+ import { createHash, randomUUID } from "node:crypto";
+ import { constants, createReadStream } from "node:fs";
+-import { chmod, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
++import { chmod, copyFile, link, mkdir, open, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
+ import { brandString } from "@deepseek-ai/dsh-brand";
+ import { createLazyRequire } from "@deepseek-ai/dsh-lazy-require";
+ //#region lib/types/compression-limiter.js
+@@ -359,11 +359,16 @@
+ 	/* v8 ignore next -- Windows cannot open directory handles; NTFS metadata journaling owns entry durability there. */
+ 	if (process.platform === "win32") return;
+ 	/* v8 ignore start -- Windows cannot exercise directory fsync; POSIX behavior tests enforce this peer. */
+-	const handle = await open(path, constants.O_RDONLY);
+ 	try {
+-		await handle.sync();
+-	} finally {
+-		await handle.close();
++		const handle = await open(path, constants.O_RDONLY);
++		try {
++			await handle.sync();
++		} finally {
++			await handle.close();
++		}
++	} catch (error) {
++		// Android: /data/data lacks read permission, so ancestor fsync is unavailable (EACCES); fsync files still run.
++		if (!["EACCES", "EPERM", "ENOTSUP", "EINVAL", "EBADF"].includes(error?.code)) throw error;
+ 	}
+ 	/* v8 ignore stop */
+ }
+@@ -480,9 +485,19 @@
+ 		try {
+ 			await link(source, target);
+ 		} catch (error) {
+-			/* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+-			if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+-			if (await digestFile(target) !== sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
++			/* Android sepolicy can deny link(2); copy keeps the canonical object and creates the alias. */
++			if (error instanceof Error && "code" in error && (error.code === "EACCES" || error.code === "EPERM")) {
++				try {
++					await copyFile(source, target, constants.COPYFILE_EXCL);
++				} catch (copyError) {
++					if (!(copyError instanceof Error && "code" in copyError && copyError.code === "EEXIST")) throw copyError;
++					if (await digestFile(target) !== sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
++				}
++			} else {
++				/* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
++				if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
++				if (await digestFile(target) !== sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
++			}
+ 		}
+ 		await chmod(target, 256);
+ 		const stop = resolve(root);
+@@ -538,14 +553,21 @@
+ 	const parent = dirname(target);
+ 	try {
+ 		await ensureDurableDirectory(parent, staged.boundary);
++		let moved = false;
+ 		try {
+ 			await link(staged.path, target);
+ 		} catch (error) {
+-			/* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+-			if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+-			if (await digestFile(target) !== staged.sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
++			/* Android sepolicy can deny link(2); rename keeps the same-filesystem publication atomic. */
++			if (error instanceof Error && "code" in error && (error.code === "EACCES" || error.code === "EPERM")) {
++				await rename(staged.path, target);
++				moved = true;
++			} else {
++				/* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
++				if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
++				if (await digestFile(target) !== staged.sha256) throw new AttachmentError("Stored attachment failed integrity verification.", "ATTACHMENT_CORRUPT");
++			}
+ 		}
+-		await unlink(staged.path);
++		if (!moved) await unlink(staged.path);
+ 		await chmod(target, 256);
+ 		const stop = resolve(root);
+ 		for (let level = parent; level !== stop; level = dirname(level)) {
+--- a/src/store.ts
++++ b/src/store.ts
+@@ -2,7 +2,7 @@
+ 
+ import { createHash, randomUUID } from 'node:crypto'
+ import { constants, createReadStream } from 'node:fs'
+-import { chmod, link, mkdir, open, readFile, unlink } from 'node:fs/promises'
++import { chmod, copyFile, link, mkdir, open, readFile, rename, unlink } from 'node:fs/promises'
+ import { dirname, join, parse, resolve } from 'node:path'
+ import { AttachmentError } from '@deepseek-ai/dsh-attachment'
+ import type { AttachmentId } from '@deepseek-ai/dsh-attachment/types'
+@@ -132,11 +132,16 @@
+   /* v8 ignore next -- Windows cannot open directory handles; NTFS metadata journaling owns entry durability there. */
+   if (process.platform === 'win32') return
+   /* v8 ignore start -- Windows cannot exercise directory fsync; POSIX behavior tests enforce this peer. */
+-  const handle = await open(path, constants.O_RDONLY)
+   try {
+-    await handle.sync()
+-  } finally {
+-    await handle.close()
++    const handle = await open(path, constants.O_RDONLY)
++    try {
++      await handle.sync()
++    } finally {
++      await handle.close()
++    }
++  } catch (error) {
++    // Android: /data/data lacks read permission, so ancestor fsync is unavailable (EACCES); fsync files still run.
++    if (!(error instanceof Error && 'code' in error && ["EACCES", "EPERM", "ENOTSUP", "EINVAL", "EBADF"].includes(String(error.code)))) throw error
+   }
+   /* v8 ignore stop */
+ }
+@@ -281,10 +286,22 @@
+     try {
+       await link(source, target)
+     } catch (error) {
+-      /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+-      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+-      if (await digestFile(target) !== sha256) {
+-        throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
++      // Android sepolicy can deny link(2); copy keeps the canonical object and creates the alias.
++      if (error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM')) {
++        try {
++          await copyFile(source, target, constants.COPYFILE_EXCL)
++        } catch (copyError) {
++          if (!(copyError instanceof Error && 'code' in copyError && copyError.code === 'EEXIST')) throw copyError
++          if (await digestFile(target) !== sha256) {
++            throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
++          }
++        }
++      } else {
++        /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
++        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
++        if (await digestFile(target) !== sha256) {
++          throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
++        }
+       }
+     }
+     await chmod(target, 0o400)
+@@ -354,18 +371,25 @@
+   const parent = dirname(target)
+   try {
+     await ensureDurableDirectory(parent, staged.boundary)
++    let moved = false
+     try {
+       await link(staged.path, target)
+     } catch (error) {
+-      /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
+-      if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
+-      if (await digestFile(target) !== staged.sha256) {
+-        throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
++      // Android sepolicy can deny link(2); rename keeps the same-filesystem publication atomic.
++      if (error instanceof Error && 'code' in error && (error.code === 'EACCES' || error.code === 'EPERM')) {
++        await rename(staged.path, target)
++        moved = true
++      } else {
++        /* v8 ignore next -- Private same-filesystem directories make EEXIST the only recoverable link race. */
++        if (!(error instanceof Error && 'code' in error && error.code === 'EEXIST')) throw error
++        if (await digestFile(target) !== staged.sha256) {
++          throw new AttachmentError('Stored attachment failed integrity verification.', 'ATTACHMENT_CORRUPT')
++        }
+       }
+     }
+     // Windows shares the read-only attribute across hard links and refuses to
+     // unlink either name once it is set, so discard the staging name first.
+-    await unlink(staged.path)
++    if (!moved) await unlink(staged.path)
+     // The target remains the sole link for a new object; this also restores
+     // read-only mode when the deduplication path observes an existing object.
+     await chmod(target, 0o400)

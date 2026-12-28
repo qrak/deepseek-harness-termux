@@ -171,6 +171,7 @@ PATCH_TARGETS=(
     "07-node-addon-system-flock-android.patch|$DSH_PKGS/node-addon-system"
     "08-node-addon-require-builtin-expose-internals.patch|$DSH_DIR/node_modules/node-addon-require-builtin"
     "09-session-persistence-sqlite-link-rename.patch|$DSH_PKGS/dsh-session-persistence-sqlite"
+    "10-attachment-local-android-fsync-link.patch|$DSH_PKGS/dsh-attachment-local"
 )
 PATCH_FAILED=false
 for _entry in "${PATCH_TARGETS[@]}"; do
