@@ -8,7 +8,7 @@
 
 `deepseek-harness-termux` 是原始 [Vengisk/deepseek-harness-termux](https://github.com/Vengisk/deepseek-harness-termux) 移植项目的公开 fork,由 [qrak](https://github.com/qrak) 维护。它是一个社区维护的兼容层,把官方 `@deepseek-ai/dsh` 智能体框架移植到基于 [Termux](https://termux.com/) 的 Android 环境。官方 npm 包面向 glibc Linux,依赖的原生模块在 Android 的 Bionic libc 上无法编译或行为异常。本项目直接给相关源码打补丁,让这些功能在 Termux 上可用,而不是禁用它们。
 
-补丁由 `diff -u` 针对 DSH `0.4.0-rc.1` 依赖集的干净 npm tarball 生成(`@deepseek-ai/dsh@0.4.0-rc.1`、`node-addon-require-builtin@0.1.10`、`@deepseek-ai/node-addon-system@0.1.2`)。修改 `DSH_VERSION` 之前必须重新验证补丁。
+补丁由 `diff -u` 针对 DSH `0.4.0-rc.2` 依赖集的干净 npm tarball 生成(`@deepseek-ai/dsh@0.4.0-rc.2`、`node-addon-require-builtin@0.1.10`、`@deepseek-ai/node-addon-system@0.1.2`)。修改 `DSH_VERSION` 之前必须重新验证补丁。
 
 ## 功能状态
 
@@ -31,7 +31,7 @@
 
 - **Termux** — 请从 [F-Droid](https://f-droid.org/en/packages/com.termux/) 安装(Play Store 版本不受支持)
 - **arm64**(aarch64)设备 — 预编译原生模块只提供 android-arm64
-- **Node.js `^24.22.3` 或 `>=26.13.1`**(`@deepseek-ai/dsh@0.4.0-rc.1` 的引擎要求);Termux `nodejs` 提供 26.x
+- **Node.js `^24.22.3` 或 `>=26.13.1`**(`@deepseek-ai/dsh@0.4.0-rc.2` 的引擎要求);Termux `nodejs` 提供 26.x
 - **本机编译工具链**(方案一):
 
   ```bash
@@ -57,7 +57,7 @@ bash install.sh
 安装脚本是幂等的:已安装的匹配 DSH 版本、已构建的原生模块和已应用的补丁都会复用。它还会:
 
 - 安装上面的 Termux 系统软件包;
-- 固定安装 `@deepseek-ai/dsh@0.4.0-rc.1`(只有同时重新验证补丁集时,才通过 `DSH_VERSION` 修改);
+- 固定安装 `@deepseek-ai/dsh@0.4.0-rc.2`(只有同时重新验证补丁集时,才通过 `DSH_VERSION` 修改);
 - 安装与当前 sharp 版本匹配的 `@img/sharp-wasm32`;
 - 使用 Termux Node 头文件编译 `node-pty`,并把 `@deepseek-ai/node-addon-system` 的 `flock.c` 编译成 android-arm64 平台包;
 - 校验 `node-pty`、`sharp`、`flock`、`ripgrep` 解析与 `proot`;
@@ -68,7 +68,7 @@ bash install.sh
 ### 方案二 — 预编译原生模块(可选,无需编译)
 
 > [!IMPORTANT]
-> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)仍是 **obsolete** 且与 DSH `0.4.0-rc.1` **不兼容**;本仓库当前 release 是 `v0.4.0-rc.1-termux.1`。如需在可用的方案一安装基础上本地构建:
+> 本仓库当前 release 是 `v0.4.0-rc.2-termux.1`。如需在可用的方案一安装基础上本地构建:
 >
 > ```bash
 > MODES=layered bash scripts/build-prebuilt.sh
@@ -136,6 +136,7 @@ ripgrep 报错的原因与恢复步骤见 [`docs/termux-ripgrep-fix.md`](docs/te
 
 ```
 deepseek-harness-termux/
+├── AGENTS.md
 ├── README.md
 ├── README.zh-CN.md
 ├── LICENSE

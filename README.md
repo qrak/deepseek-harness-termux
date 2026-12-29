@@ -8,7 +8,7 @@ English | [简体中文](README.zh-CN.md)
 
 `deepseek-harness-termux` is a public fork of the original [Vengisk/deepseek-harness-termux](https://github.com/Vengisk/deepseek-harness-termux) port, maintained by [qrak](https://github.com/qrak). It is a community-maintained compatibility layer that ports the official `@deepseek-ai/dsh` agent harness to Android environments running [Termux](https://termux.com/). The official npm package targets glibc-based Linux distributions and depends on native modules that fail to build or misbehave on Android's Bionic libc. Instead of disabling the affected features, this repository patches their sources for Termux.
 
-Patches are generated with `diff -u` against the pristine npm tarballs for the DSH `0.4.0-rc.1` dependency set (`@deepseek-ai/dsh@0.4.0-rc.1`, `node-addon-require-builtin@0.1.10`, and `@deepseek-ai/node-addon-system@0.1.2`). Revalidate them before changing `DSH_VERSION`.
+Patches are generated with `diff -u` against the pristine npm tarballs for the DSH `0.4.0-rc.2` dependency set (`@deepseek-ai/dsh@0.4.0-rc.2`, `node-addon-require-builtin@0.1.10`, and `@deepseek-ai/node-addon-system@0.1.2`). Revalidate them before changing `DSH_VERSION`.
 
 ## Feature Status
 
@@ -31,7 +31,7 @@ Patches are generated with `diff -u` against the pristine npm tarballs for the D
 
 - **Termux** from [F-Droid](https://f-droid.org/en/packages/com.termux/) (the Play Store version is unsupported)
 - **arm64** (aarch64) device — the prebuilt native modules target android-arm64
-- **Node.js `^24.22.3` or `>=26.13.1`** (the engine requirement of `@deepseek-ai/dsh@0.4.0-rc.1`); Termux `nodejs` provides 26.x
+- **Node.js `^24.22.3` or `>=26.13.1`** (the engine requirement of `@deepseek-ai/dsh@0.4.0-rc.2`); Termux `nodejs` provides 26.x
 - **Build toolchain** for the compile-on-device installer:
 
   ```bash
@@ -57,7 +57,7 @@ bash install.sh
 The installer is idempotent: an installed matching DSH version, existing native builds, and already-applied patches are reused. It also:
 
 - installs the Termux system packages listed above;
-- pins `@deepseek-ai/dsh@0.4.0-rc.1` (override with `DSH_VERSION` only together with a revalidated patch set);
+- pins `@deepseek-ai/dsh@0.4.0-rc.2` (override with `DSH_VERSION` only together with a revalidated patch set);
 - installs `@img/sharp-wasm32` at the installed sharp version;
 - compiles `node-pty` with the Termux Node headers and compiles `@deepseek-ai/node-addon-system`'s `flock.c` into an android-arm64 platform package;
 - verifies `node-pty`, `sharp`, `flock`, `ripgrep` resolution, and `proot`;
@@ -68,7 +68,7 @@ After install, `dsh` is usable directly: the installed `bin.js` shebang carries 
 ### Plan B — precompiled native modules (optional, no compilation)
 
 > [!IMPORTANT]
-> The old upstream release `v0.1.0-termux.1` (DSH `0.1.0-rc.6`) remains **obsolete** and **not compatible** with DSH `0.4.0-rc.1`; the current release of this tree is `v0.4.0-rc.1-termux.1`. For a local build from a working Plan A install:
+> The current release of this tree is `v0.4.0-rc.2-termux.1`. For a local build from a working Plan A install:
 >
 > ```bash
 > MODES=layered bash scripts/build-prebuilt.sh
@@ -136,6 +136,7 @@ See [`docs/termux-ripgrep-fix.md`](docs/termux-ripgrep-fix.md) for the ripgrep f
 
 ```
 deepseek-harness-termux/
+├── AGENTS.md
 ├── README.md
 ├── README.zh-CN.md
 ├── LICENSE

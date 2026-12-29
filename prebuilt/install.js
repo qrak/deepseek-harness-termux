@@ -23,7 +23,7 @@ const path = require("node:path");
 
 // Bump together with patches/: only a dsh version whose sources the patches
 // apply to cleanly is safe to pin here. Overridable via DSH_VERSION.
-const DSH_VERSION = process.env.DSH_VERSION || "0.4.0-rc.1";
+const DSH_VERSION = process.env.DSH_VERSION || "0.4.0-rc.2";
 const PKG_DIR = __dirname;
 
 if (!/^[0-9A-Za-z._+-]+$/.test(DSH_VERSION)) {

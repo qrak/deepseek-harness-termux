@@ -90,16 +90,16 @@ lookup_pristine() {
 }
 
 PATCH_SPECS=(
-    "01-terminal-bash-android-shell.patch|@deepseek-ai/dsh-terminal-bash|0.4.0-rc.1"
-    "02-session-persistence-jsonl-link-rename.patch|@deepseek-ai/dsh-session-persistence-jsonl|0.4.0-rc.1"
-    "03-subprocess-local-android.patch|@deepseek-ai/dsh-subprocess-local|0.4.0-rc.1"
-    "04-native-command-termux-open.patch|@deepseek-ai/dsh-native-command|0.4.0-rc.1"
-    "05-sandbox-local-proot-runner.patch|@deepseek-ai/dsh-sandbox-local|0.4.0-rc.1"
-    "06-util-ripgrep-android.patch|@deepseek-ai/dsh-util-ripgrep|0.4.0-rc.1"
+    "01-terminal-bash-android-shell.patch|@deepseek-ai/dsh-terminal-bash|0.4.0-rc.2"
+    "02-session-persistence-jsonl-link-rename.patch|@deepseek-ai/dsh-session-persistence-jsonl|0.4.0-rc.2"
+    "03-subprocess-local-android.patch|@deepseek-ai/dsh-subprocess-local|0.4.0-rc.2"
+    "04-native-command-termux-open.patch|@deepseek-ai/dsh-native-command|0.4.0-rc.2"
+    "05-sandbox-local-proot-runner.patch|@deepseek-ai/dsh-sandbox-local|0.4.0-rc.2"
+    "06-util-ripgrep-android.patch|@deepseek-ai/dsh-util-ripgrep|0.4.0-rc.2"
     "07-node-addon-system-flock-android.patch|@deepseek-ai/node-addon-system|0.1.2"
     "08-node-addon-require-builtin-expose-internals.patch|node-addon-require-builtin|0.1.10"
-    "09-session-persistence-sqlite-link-rename.patch|@deepseek-ai/dsh-session-persistence-sqlite|0.4.0-rc.1"
-    "10-attachment-local-android-fsync-link.patch|@deepseek-ai/dsh-attachment-local|0.4.0-rc.1"
+    "09-session-persistence-sqlite-link-rename.patch|@deepseek-ai/dsh-session-persistence-sqlite|0.4.0-rc.2"
+    "10-attachment-local-android-fsync-link.patch|@deepseek-ai/dsh-attachment-local|0.4.0-rc.2"
 )
 
 patch_count="$(find "$PATCHES_DIR" -type f -name "*.patch" | wc -l | tr -d " ")"

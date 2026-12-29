@@ -5,12 +5,12 @@
 ---
 
 将打过补丁的 [`@deepseek-ai/dsh`](https://github.com/deepseek-ai/deepseek-harness)
-0.4.0-rc.1 全局安装到 Termux,**完全无需编译**:原生模块(`node-pty` 以及
+0.4.0-rc.2 全局安装到 Termux,**完全无需编译**:原生模块(`node-pty` 以及
 `node-addon-system` 的 flock 绑定)已为 **android-arm64** 预编译(N-API,跨 Node
 版本 ABI 稳定),不需要 `clang`、`make`,也不用等待数分钟的编译。
 
 > [!IMPORTANT]
-> 旧的上游 release `v0.1.0-termux.1`(DSH `0.1.0-rc.6`)仍是 **obsolete** 且与 DSH `0.4.0-rc.1` **不兼容**;本仓库当前 release 是 `v0.4.0-rc.1-termux.1`。如需在可用的方案一安装基础上本地构建:`MODES=layered bash scripts/build-prebuilt.sh`,然后 `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`。
+> 本仓库当前 release 是 `v0.4.0-rc.2-termux.1`。如需在可用的方案一安装基础上本地构建:`MODES=layered bash scripts/build-prebuilt.sh`,然后 `npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" ./dsh-termux.tgz`。
 >
 > **精简版**已端到端验证;**全量版** `dsh-termux-full.tgz` 仍属实验性/未验证(测试中它的 `npm i -g` 安装停滞)。优先使用方案一或精简版。
 
@@ -37,20 +37,20 @@ npm i -g --allow-remote=all --allow-scripts="https://github.com/qrak/deepseek-ha
 dsh web
 ```
 
-postinstall 从 npm registry 拉取 `@deepseek-ai/dsh@0.4.0-rc.1`(npmjs→npmmirror
+postinstall 从 npm registry 拉取 `@deepseek-ai/dsh@0.4.0-rc.2`(npmjs→npmmirror
 自动回退)、安装匹配版本的 sharp WebAssembly 回退、应用内置补丁、放入预编译原生
 模块。产物小;安装时需要联网。**推荐的精简版(方案二)**(已端到端验证)。
 
 ## postinstall 做的事(精简模式)
 
-1. `npm install -g --ignore-scripts --omit=dev @deepseek-ai/dsh@0.4.0-rc.1`(只下载,不编译)
+1. `npm install -g --ignore-scripts --omit=dev @deepseek-ai/dsh@0.4.0-rc.2`(只下载,不编译)
 2. 安装与当前 sharp 版本匹配的 `@img/sharp-wasm32`(图片附件需要)
 3. 应用 `patches/` 里的 Termux 源码补丁
 4. 放入预编译原生模块:
    - `node-pty/build/Release/pty.node`
    - `@deepseek-ai/node-addon-system-android-arm64/bin/system.node`(flock 绑定)
 5. 校验 node-pty、sharp 与 flock,再修改 `dsh/lib/bin.js` 的 shebang,让 `dsh`
-   命令自动带上 `--expose-internals`
+   命令自动带上 `--expose-internals --max-old-space-size=3072`
 
 整个流程幂等——重复安装会重新应用补丁并重新放置原生模块(npm 会先重新解包 `dsh`)。
 
@@ -83,5 +83,5 @@ DSH_DIR="$(npm root -g)/@deepseek-ai/dsh" bash scripts/build-prebuilt.sh
 ## 说明
 
 - `dsh` 命令(由 `@deepseek-ai/dsh` 自身安装,或由全量包内置)通过修改后的
-  shebang 自动带上 `--expose-internals`。
+  shebang 自动带上 `--expose-internals --max-old-space-size=3072`。
 - 两种模式都**不会**安装移动端 UI 插件;DSH 0.4 自带响应式 Web 布局。

@@ -2,12 +2,12 @@
 # install.sh — install the pinned @deepseek-ai/dsh on Android/Termux and apply
 # the Termux compatibility patches under patches/.
 # Usage: bash install.sh
-# Environment override: DSH_VERSION (default 0.4.0-rc.1).
+# Environment override: DSH_VERSION (default 0.4.0-rc.2).
 
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "$0")" && pwd)"
-DSH_VERSION="${DSH_VERSION:-0.4.0-rc.1}"
+DSH_VERSION="${DSH_VERSION:-0.4.0-rc.2}"
 PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
 NODE_INCLUDE="$PREFIX/include/node"
 
@@ -79,7 +79,7 @@ for tool in node npm clang make python3 patch proot rg; do
     fi
 done
 
-# DSH 0.4.0-rc.1 requires Node ^24.22.3 or >=26.13.1.
+# DSH 0.4.0-rc.2 requires Node ^24.22.3 or >=26.13.1.
 if ! node -e 'const [M,m,p] = process.versions.node.split(".").map(Number); const ok = (M === 24 && (m > 22 || (m === 22 && p >= 3))) || (M === 26 && (m > 13 || (m === 13 && p >= 1))) || M > 26; process.exit(ok ? 0 : 1);'; then
     echo "  [ERROR] Node.js ^24.22.3 or >=26.13.1 is required (found $(node -v))."
     echo "  [ERROR] Install the current Termux Node.js package: pkg install nodejs"

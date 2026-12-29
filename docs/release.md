@@ -4,18 +4,14 @@ This document covers building, verifying, and publishing the prebuilt
 Termux artifacts for `dsh-termux`. The tracked test/CI workflow is separate;
 this guide is about GitHub releases.
 
-> The previous upstream release `v0.1.0-termux.1` targets DSH `0.1.0-rc.6`.
-> It is obsolete for the current tree, which targets DSH `0.4.0-rc.1`.
-> Do not reuse that tag or its assets.
-
 ## Release identity
 
 - **Tag:** `v` + the version in `prebuilt/package.json`.
-  For the current tree: `0.4.0-rc.1-termux.1` -> `v0.4.0-rc.1-termux.1`.
+  For the current tree: `0.4.0-rc.2-termux.1` -> `v0.4.0-rc.2-termux.1`.
   Allowed shape: `v<dsh-version>-termux.<n>`.
 - **Assets:**
   - `dsh-termux.tgz` - layered, small; the postinstall fetches
-    `@deepseek-ai/dsh@0.4.0-rc.1` from npm and applies the bundled patches.
+    `@deepseek-ai/dsh@0.4.0-rc.2` from npm and applies the bundled patches.
   - `dsh-termux-full.tgz` - vendored, about 100 MB; bundles the patched DSH
     and its `node_modules`. Currently experimental/unverified.
   - `SHA256SUMS` - checksums of both tarballs.
@@ -75,7 +71,7 @@ release tag and a working patched DSH install:
 
 ```bash
 git fetch --tags
-git checkout v0.4.0-rc.1-termux.1
+git checkout v0.4.0-rc.2-termux.1
 bash install.sh
 DSH_DIR="$(npm root -g)/@deepseek-ai/dsh" bash scripts/build-prebuilt.sh
 ```
@@ -164,7 +160,7 @@ npm i -g --allow-scripts="file:$PWD/dsh-termux.tgz" "$PWD/dsh-termux.tgz"
 > with the matching allow entry.
 
 The install must finish with `bin/dsh` present and `dsh --version` printing
-`0.4.0-rc.1`. Confirm all patches are present in the installed tree (reverse
+`0.4.0-rc.2`. Confirm all patches are present in the installed tree (reverse
 dry-run succeeds):
 
 ```bash
@@ -184,6 +180,7 @@ done <<'PATCHES'
 07-node-addon-system-flock-android.patch @deepseek-ai/node-addon-system
 08-node-addon-require-builtin-expose-internals.patch node-addon-require-builtin
 09-session-persistence-sqlite-link-rename.patch @deepseek-ai/dsh-session-persistence-sqlite
+10-attachment-local-android-fsync-link.patch @deepseek-ai/dsh-attachment-local
 PATCHES
 ```
 
@@ -211,7 +208,7 @@ Publish in the same repository whose `/releases/latest/download/...` URLs are
 used in the README. A release on a different fork does not update those URLs.
 
 1. Push the tag (or wait for the tag push build): `git push origin
-   v0.4.0-rc.1-termux.1`, or run **Release draft** via `workflow_dispatch` and
+   v0.4.0-rc.2-termux.1`, or run **Release draft** via `workflow_dispatch` and
    pass the existing tag.
 2. Wait for `.github/workflows/release.yml` to create the draft release.
 3. Attach `dsh-termux.tgz`, `dsh-termux-full.tgz`, and `SHA256SUMS` to the
@@ -231,9 +228,9 @@ token on the device.
 ### Upload with GitHub CLI (any workstation with `gh` authenticated)
 
 ```bash
-TAG=v0.4.0-rc.1-termux.1
+TAG=v0.4.0-rc.2-termux.1
 REPO=OWNER/REPO
-STAGE=../release-assets-v0.4.0-rc.1-termux.1
+STAGE=../release-assets-v0.4.0-rc.2-termux.1
 gh release upload "$TAG" "$STAGE/dsh-termux.tgz" "$STAGE/dsh-termux-full.tgz" "$STAGE/SHA256SUMS" --repo "$REPO" --clobber
 gh release view "$TAG" --repo "$REPO" --json isDraft,assets
 RELEASE_ID="$(gh api "repos/$REPO/releases/tags/$TAG" --jq .id)"
@@ -247,9 +244,9 @@ without echoing it, and never pass it on a command line where it could be
 logged. The release must already exist as a draft (created by the workflow).
 
 ```bash
-TAG=v0.4.0-rc.1-termux.1
+TAG=v0.4.0-rc.2-termux.1
 REPO=OWNER/REPO
-STAGE=../release-assets-v0.4.0-rc.1-termux.1
+STAGE=../release-assets-v0.4.0-rc.2-termux.1
 : "${GH_TOKEN:?set GH_TOKEN to a Contents: write token without printing it}"
 
 api() {
@@ -292,7 +289,7 @@ api -X PATCH -H "Content-Type: application/json" -d '{"draft":false}' \
 - `https://github.com/OWNER/REPO/releases/latest/download/dsh-termux.tgz`
   redirects to the new asset (assuming this is the latest published release).
 - Install the published layered tarball once on Termux in a disposable prefix
-  and confirm `dsh --version` reports `0.4.0-rc.1`.
+  and confirm `dsh --version` reports `0.4.0-rc.2`.
 
 Never commit tokens, credentials, device-specific paths, or the generated
 tarballs; release binaries belong only in the GitHub Release assets.
